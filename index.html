@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>에듀 뽀모도로 타이머 - 다크 모드</title>
+    
+    <!-- External Libraries -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    
+    <!-- [CSS] Style Section -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Pretendard:wght@400;600;800&display=swap');
+        
+        :root {
+            --focus-color: #ff4d4d;
+            --break-color: #10b981;
+            --bg-dark: #0f172a;
+            --card-dark: #1e293b;
+        }
+
+        body {
+            font-family: 'Pretendard', sans-serif;
+            transition: background-color 0.5s ease;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 1rem;
+            background-color: var(--bg-dark);
+            color: #f1f5f9;
+            overflow: hidden; /* For confetti canvas */
+        }
+
+        /* Confetti Canvas */
+        #confettiCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        /* Glassmorphism Dark Card */
+        .glass-card {
+            backdrop-filter: blur(12px);
+            background-color: rgba(30, 41, 59, 0.7);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            z-index: 10;
+        }
+
+        /* Circular Progress Animation */
+        .progress-ring {
+            transition: stroke-dashoffset 0.3s linear;
+            transform: rotate(-90deg);
+            transform-origin: 50% 50%;
+            filter: drop-shadow(0 0 8px currentColor);
+        }
+
+        /* Custom Scrollbar */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 10px;
+        }
+
+        input:focus {
+            box-shadow: 0 0 0 2px rgba(248, 113, 113, 0.5);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Confetti Overlay -->
+    <canvas id="confettiCanvas"></canvas>
+
+    <!-- [HTML] UI Components -->
+    
+    <!-- Main Timer Card -->
+    <main class="glass-card w-full max-w-md rounded-[2.5rem] shadow-2xl p-8 mb-6 text-center">
+        <!-- Tabs -->
+        <nav class="flex justify-center space-x-2 mb-8">
+            <button id="focusBtn" class="px-6 py-2 rounded-full font-bold transition-all bg-red-500/20 text-red-400 border border-red-500/30">집중 시간</button>
+            <button id="breakBtn" class="px-6 py-2 rounded-full font-bold transition-all hover:bg-emerald-500/10 text-gray-400">휴식 시간</button>
+        </nav>
+
+        <!-- Timer Display -->
+        <div class="relative flex items-center justify-center mb-8">
+            <svg class="w-72 h-72">
+                <circle class="text-slate-800" stroke-width="10" stroke="currentColor" fill="transparent" r="130" cx="144" cy="144"/>
+                <circle id="progressCircle" class="text-red-500 progress-ring" stroke-width="10" stroke-dasharray="816" stroke-dashoffset="0" stroke-linecap="round" stroke="currentColor" fill="transparent" r="130" cx="144" cy="144"/>
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center">
+                <span id="timerDisplay" class="text-7xl font-extrabold tracking-tighter text-white">25:00</span>
+                <span id="statusText" class="text-base font-semibold text-slate-400 mt-2 uppercase tracking-widest">Focus Mode</span>
+            </div>
+        </div>
+
+        <!-- Timer Controls -->
+        <div class="flex items-center justify-center space-x-6">
+            <button id="resetBtn" title="초기화" class="w-14 h-14 flex items-center justify-center rounded-full bg-slate-800 text-slate-400 hover:text-white hover:bg-slate-700 transition-all active:scale-90">
+                <i class="fas fa-undo text-lg"></i>
+            </button>
+            <button id="startBtn" title="시작/일시정지" class="w-24 h-24 flex items-center justify-center rounded-full bg-red-500 text-white text-3xl shadow-[0_0_20px_rgba(239,68,68,0.4)] hover:scale-105 active:scale-95 transition-all">
+                <i id="playIcon" class="fas fa-play ml-1"></i>
+            </button>
+            <button id="settingsBtn" title="설정" class="w-14 h-14 flex items-center justify-center rounded-full bg-slate-800 text-slate-400 hover:text-white hover:bg-slate-700 transition-all active:scale-90">
+                <i class="fas fa-cog text-lg"></i>
+            </button>
+        </div>
+    </main>
+
+    <!-- To-Do List Card -->
+    <section class="glass-card w-full max-w-md rounded-[2rem] shadow-xl p-6">
+        <header class="flex items-center justify-between mb-4">
+            <h3 class="text-xl font-extrabold text-white flex items-center">
+                <i class="fas fa-tasks mr-3 text-red-500"></i> 오늘의 목표
+            </h3>
+            <span id="todoCount" class="text-xs font-bold bg-slate-800 text-slate-400 px-2 py-1 rounded-md border border-slate-700">0</span>
+        </header>
+        
+        <div class="flex mb-4 gap-2">
+            <input type="text" id="todoInput" placeholder="할 일을 입력하세요..." class="flex-1 px-5 py-3 rounded-2xl border-none bg-slate-800 text-white placeholder-slate-500 focus:ring-2 focus:ring-red-500 outline-none transition-all">
+            <button id="addTodoBtn" class="bg-red-500 text-white px-6 py-3 rounded-2xl font-bold hover:bg-red-600 active:scale-95 transition-all">추가</button>
+        </div>
+        
+        <ul id="todoList" class="space-y-3 max-h-48 overflow-y-auto custom-scrollbar pr-2"></ul>
+    </section>
+
+    <!-- Settings Modal -->
+    <div id="settingsModal" class="fixed inset-0 bg-black/80 backdrop-blur-md hidden flex items-center justify-center p-4 z-50">
+        <div class="bg-slate-900 border border-slate-800 rounded-[2.5rem] p-10 w-full max-w-sm shadow-2xl animate-in zoom-in-95 duration-200">
+            <h3 class="text-2xl font-black mb-8 text-white">시간 설정</h3>
+            <div class="space-y-6">
+                <div>
+                    <label class="block text-sm font-bold text-slate-400 mb-2 ml-1">집중 시간 (분)</label>
+                    <input type="number" id="focusInput" value="25" min="1" max="180" class="w-full px-5 py-4 rounded-2xl bg-slate-800 text-white border-none outline-none font-bold text-lg focus:ring-2 focus:ring-red-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-slate-400 mb-2 ml-1">휴식 시간 (분)</label>
+                    <input type="number" id="breakInput" value="5" min="1" max="60" class="w-full px-5 py-4 rounded-2xl bg-slate-800 text-white border-none outline-none font-bold text-lg focus:ring-2 focus:ring-emerald-500">
+                </div>
+            </div>
+            <div class="flex gap-3 mt-10">
+                <button id="closeModal" class="flex-1 bg-slate-800 text-slate-400 py-4 rounded-2xl font-bold hover:bg-slate-700 transition-all">취소</button>
+                <button id="saveSettings" class="flex-2 bg-red-500 text-white py-4 px-8 rounded-2xl font-bold hover:bg-red-600 transition-all shadow-lg shadow-red-500/20">저장 및 적용</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- [JavaScript] Logic Section -->
+    <script>
+        /**
+         * GLOBAL STATE & CONSTANTS
+         */
+        let timeLeft;
+        let timerId = null;
+        let isFocusMode = true;
+        let focusMinutes = 25;
+        let breakMinutes = 5;
+        const CIRCLE_RADIUS = 130;
+        const DASH_ARRAY = 2 * Math.PI * CIRCLE_RADIUS;
+
+        // UI Selectors
+        const timerDisplay = document.getElementById('timerDisplay');
+        const progressCircle = document.getElementById('progressCircle');
+        const startBtn = document.getElementById('startBtn');
+        const playIcon = document.getElementById('playIcon');
+        const statusText = document.getElementById('statusText');
+        const settingsModal = document.getElementById('settingsModal');
+        const todoInput = document.getElementById('todoInput');
+        const todoList = document.getElementById('todoList');
+        const todoCount = document.getElementById('todoCount');
+        const canvas = document.getElementById('confettiCanvas');
+        const ctx = canvas.getContext('2d');
+
+        /**
+         * CONFETTI LOGIC (폭죽 효과)
+         */
+        let confetti = [];
+        const confettiCount = 150;
+        const gravity = 0.5;
+        const terminalVelocity = 5;
+        const drag = 0.075;
+        const colors = [
+            { front: '#ff4d4d', back: '#b33535' },
+            { front: '#10b981', back: '#0a7a55' },
+            { front: '#3b82f6', back: '#2563eb' },
+            { front: '#fbbf24', back: '#d97706' },
+            { front: '#f472b6', back: '#db2777' }
+        ];
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+
+        function randomRange(min, max) {
+            return Math.random() * (max - min) + min;
+        }
+
+        function initConfetti() {
+            confetti = [];
+            for (let i = 0; i < confettiCount; i++) {
+                confetti.push({
+                    color: colors[Math.floor(randomRange(0, colors.length))],
+                    dimensions: { x: randomRange(10, 20), y: randomRange(10, 30) },
+                    position: { x: randomRange(0, canvas.width), y: canvas.height - 1 },
+                    rotation: randomRange(0, 2 * Math.PI),
+                    scale: { x: 1, y: 1 },
+                    velocity: { x: randomRange(-25, 25), y: randomRange(-35, -15) }
+                });
+            }
+        }
+
+        function updateConfetti() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            confetti.forEach((particle, index) => {
+                particle.velocity.x -= particle.velocity.x * drag;
+                particle.velocity.y += gravity;
+                particle.velocity.y = Math.min(particle.velocity.y, terminalVelocity);
+                particle.position.x += particle.velocity.x;
+                particle.position.y += particle.velocity.y;
+                particle.scale.y = Math.cos((particle.position.y + particle.position.x) * 0.1);
+
+                ctx.save();
+                ctx.translate(particle.position.x, particle.position.y);
+                ctx.rotate(particle.rotation);
+                ctx.scale(particle.scale.x, particle.scale.y);
+                ctx.fillStyle = particle.scale.y > 0 ? particle.color.front : particle.color.back;
+                ctx.fillRect(-particle.dimensions.x / 2, -particle.dimensions.y / 2, particle.dimensions.x, particle.dimensions.y);
+                ctx.restore();
+
+                if (particle.position.y > canvas.height) confetti.splice(index, 1);
+            });
+
+            if (confetti.length > 0) requestAnimationFrame(updateConfetti);
+        }
+
+        function triggerConfetti() {
+            resizeCanvas();
+            initConfetti();
+            updateConfetti();
+        }
+
+        /**
+         * TIMER LOGIC
+         */
+        function initApp() {
+            progressCircle.style.strokeDasharray = DASH_ARRAY;
+            updateSettingsState();
+            switchMode(true);
+            window.addEventListener('resize', resizeCanvas);
+        }
+
+        function updateSettingsState() {
+            const fVal = parseInt(document.getElementById('focusInput').value);
+            const bVal = parseInt(document.getElementById('breakInput').value);
+            focusMinutes = (isNaN(fVal) || fVal < 1) ? 25 : fVal;
+            breakMinutes = (isNaN(bVal) || bVal < 1) ? 5 : bVal;
+        }
+
+        function updateDisplay() {
+            const minutes = Math.floor(timeLeft / 60);
+            const seconds = timeLeft % 60;
+            timerDisplay.textContent = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+            
+            const totalSeconds = isFocusMode ? focusMinutes * 60 : breakMinutes * 60;
+            const progress = timeLeft / totalSeconds;
+            const offset = DASH_ARRAY * (1 - progress);
+            progressCircle.style.strokeDashoffset = offset;
+        }
+
+        function startTimer() {
+            playIcon.className = 'fas fa-pause';
+            timerId = setInterval(() => {
+                timeLeft--;
+                updateDisplay();
+                if (timeLeft <= 0) completeCycle();
+            }, 1000);
+        }
+
+        function pauseTimer() {
+            clearInterval(timerId);
+            timerId = null;
+            playIcon.className = 'fas fa-play ml-1';
+        }
+
+        function completeCycle() {
+            pauseTimer();
+            statusText.textContent = "DONE!";
+            triggerConfetti(); // 타이머 종료 시 폭죽 발사!
+            setTimeout(() => switchMode(!isFocusMode), 2000);
+        }
+
+        function switchMode(toFocus) {
+            isFocusMode = toFocus;
+            pauseTimer();
+            if (isFocusMode) {
+                document.getElementById('focusBtn').className = 'px-6 py-2 rounded-full font-bold transition-all bg-red-500/20 text-red-400 border border-red-500/30';
+                document.getElementById('breakBtn').className = 'px-6 py-2 rounded-full font-bold transition-all hover:bg-emerald-500/10 text-gray-500';
+                progressCircle.className = 'text-red-500 progress-ring';
+                startBtn.className = 'w-24 h-24 flex items-center justify-center rounded-full bg-red-500 text-white text-3xl shadow-[0_0_20px_rgba(239,68,68,0.4)] hover:scale-105 active:scale-95 transition-all';
+                statusText.textContent = 'FOCUS MODE';
+                timeLeft = focusMinutes * 60;
+            } else {
+                document.getElementById('breakBtn').className = 'px-6 py-2 rounded-full font-bold transition-all bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
+                document.getElementById('focusBtn').className = 'px-6 py-2 rounded-full font-bold transition-all hover:bg-red-500/10 text-gray-500';
+                progressCircle.className = 'text-emerald-500 progress-ring';
+                startBtn.className = 'w-24 h-24 flex items-center justify-center rounded-full bg-emerald-500 text-white text-3xl shadow-[0_0_20px_rgba(16,185,129,0.4)] hover:scale-105 active:scale-95 transition-all';
+                statusText.textContent = 'BREAK TIME';
+                timeLeft = breakMinutes * 60;
+            }
+            updateDisplay();
+        }
+
+        /**
+         * TO-DO LIST LOGIC
+         */
+        function createTodoElement(text) {
+            const li = document.createElement('li');
+            li.className = 'flex items-center justify-between bg-slate-800/50 p-4 rounded-2xl group transition-all hover:bg-slate-800 border border-slate-700/50';
+            li.innerHTML = `
+                <div class="flex items-center space-x-3">
+                    <input type="checkbox" class="w-6 h-6 rounded-full border-slate-600 bg-slate-700 text-red-500 focus:ring-red-500 cursor-pointer">
+                    <span class="text-slate-300 font-medium">${text}</span>
+                </div>
+                <button class="text-slate-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-all p-1"><i class="fas fa-times-circle text-lg"></i></button>
+            `;
+            li.querySelector('button').onclick = () => { li.remove(); todoCount.textContent = todoList.children.length; };
+            li.querySelector('input').onchange = (e) => {
+                li.querySelector('span').classList.toggle('line-through', e.target.checked);
+                li.querySelector('span').classList.toggle('text-slate-600', e.target.checked);
+            };
+            return li;
+        }
+
+        /**
+         * EVENT LISTENERS
+         */
+        startBtn.onclick = () => timerId ? pauseTimer() : startTimer();
+        document.getElementById('resetBtn').onclick = () => switchMode(isFocusMode);
+        document.getElementById('focusBtn').onclick = () => switchMode(true);
+        document.getElementById('breakBtn').onclick = () => switchMode(false);
+        document.getElementById('settingsBtn').onclick = () => settingsModal.classList.remove('hidden');
+        document.getElementById('closeModal').onclick = () => settingsModal.classList.add('hidden');
+        document.getElementById('saveSettings').onclick = () => {
+            updateSettingsState();
+            settingsModal.classList.add('hidden');
+            switchMode(isFocusMode);
+        };
+        document.getElementById('addTodoBtn').onclick = () => {
+            const text = todoInput.value.trim();
+            if (text) {
+                todoList.prepend(createTodoElement(text));
+                todoInput.value = '';
+                todoCount.textContent = todoList.children.length;
+            }
+        };
+        todoInput.onkeypress = (e) => { if(e.key === 'Enter') document.getElementById('addTodoBtn').click(); };
+
+        window.onload = initApp;
+    </script>
+</body>
+</html>
